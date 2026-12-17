@@ -90,9 +90,55 @@ def piramide(df: pd.DataFrame, altura=360) -> go.Figure:
     fig.update_yaxes(title="")
     return fig
 
-def mapa_mundi(df: pd.DataFrame, altura=430, escala=None, titulo_z="Clientes", fmt: str = ",.0f", rotulo: str = "clientes") -> go.Figure:
-    escala = escala or [[0, "#DCE9F7"], [0.25, "#7FA8E8"], [0.6, "#2E6FDB"], [1, "#0E2A47"]]
-    fig = go.Figure(go.Choropleth(locations=df["ISO3"], z=df["n"], text=df["Pais_PT"], colorscale=escala, marker_line_color="#FFFFFF", marker_line_width=0.5, colorbar=dict(thickness=11, len=0.72, outlinewidth=0, title=titulo_z, tickfont=dict(size=10)), hovertemplate="<b>%{text}</b><br>%{z:" + fmt + "} " + rotulo + "<extra></extra>", zmin=0))
+def mapa_mundi(df: pd.DataFrame, altura=430, escala=None, titulo_z="Clientes",
+               fmt: str = ",.0f", rotulo: str = "clientes") -> go.Figure:
+    # 1. Escala de cores "Turbo" (azul, ciano, verde, amarelo, vermelho)
+    escala = escala or "Turbo"
+    
+    # 2. TRUQUE PARA MAPAS: Transformação logarítmica
+    # Adicionamos 1 aos valores (para evitar log(0)) e aplicamos o logaritmo.
+    # O Plotly vai usar estes valores para colorir o mapa, mas o "hover" 
+    # vai mostrar o número real (df["n"]).
+    import numpy as np
+    z_log = np.log1p(df["n"]) 
+    
+    fig = go.Figure(
+        go.Choropleth(
+            locations=df["ISO3"], 
+            z=z_log, # Usa o valor logarítmico para as cores
+            text=df["Pais_PT"], 
+            colorscale=escala, 
+            marker_line_color="#FFFFFF", marker_line_width=0.5,
+            colorbar=dict(
+                thickness=12, 
+                len=0.8, 
+                outlinewidth=0, 
+                title=titulo_z,
+                tickfont=dict(size=11, color="#4B5563"),
+                # Para a barra de cores mostrar números reais, usamos tickvals baseados no log
+                tickvals=np.log1p([0, 10, 50, 100, 500, 1000, 2500]),
+                ticktext=["0", "10", "50", "100", "500", "1000", "2500"]
+            ),
+            # O hover mostra o valor REAL (df["n"]), não o logaritmo
+            hovertemplate="<b>%{text}</b><br>%{customdata:" + fmt + "} " + rotulo + "<extra></extra>",
+            customdata=df["n"], # Passa o valor real para o hover
+            zmin=0,
+        )
+    )
+    
     _base(fig, altura, margens=(0, 0, 0, 0))
-    fig.update_geos(showframe=False, showcoastlines=True, coastlinecolor="#C6D3E0", showland=True, landcolor="#F2F5F9", showocean=True, oceancolor="#FBFDFF", showcountries=True, countrycolor="#DCE4ED", projection_type="natural earth", lataxis_range=[-58, 85], bgcolor="rgba(0,0,0,0)")
+    fig.update_geos(
+        showframe=False, 
+        showcoastlines=True, 
+        coastlinecolor="#94A3B8",
+        showland=True, 
+        landcolor="#F1F5F9", # Países sem dados (0) ficam cinzentos claros
+        showocean=True, 
+        oceancolor="#FFFFFF",
+        showcountries=True, 
+        countrycolor="#CBD5E1", 
+        projection_type="natural earth",
+        lataxis_range=[-58, 85], 
+        bgcolor="rgba(0,0,0,0)",
+    )
     return fig
